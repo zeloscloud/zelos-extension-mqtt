@@ -64,6 +64,7 @@ def mosquitto(tmp_path_factory) -> tuple[str, dict[str, str]]:
     for path in pki.values():
         Path(path).chmod(0o644)  # the container's mosquitto user reads them
     (conf / "mosquitto.conf").write_text(CONFIG)
+    conf.chmod(0o755)  # it reads the password file as its own user, after dropping root
     subprocess.run(
         ["docker", "run", "--rm", "-v", f"{conf}:/mosquitto/config", IMAGE, "sh", "-c",
          "mosquitto_passwd -b -c /mosquitto/config/passwd zelos hunter2 && "

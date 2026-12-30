@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+
+- User name and password login, per broker (`username`, `password`), for the connection and Auto-configure. The password is saved as plain text in the extension's configuration, and without TLS it is also sent unencrypted.
+
+### Changed
+
+- A refused login says to check Username and Password.
+
+### Fixed
+
+- On Windows, Auto-configure connects to a reachable broker; it reported "no answer to MQTT CONNECT" for every one.
+- On Windows, Auto-configure reaches a `localhost` broker that listens on IPv4 only, and no longer lists closed localhost ports as timed out.
+
 ## 0.3.1
 
 Saved settings from 0.2.0 stop the extension with one `Config format changed` line: reconfigure it.
