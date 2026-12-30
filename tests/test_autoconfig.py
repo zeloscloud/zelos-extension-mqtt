@@ -10,7 +10,7 @@ from zelos_extension_mqtt import actions, autoconfig
 from .conftest import free_port
 
 
-def test_auto_config_checks_the_forms_brokers_and_keeps_them(demo_broker):
+def test_auto_config_checks_the_forms_brokers(demo_broker):
     gone = free_port()
     form = [
         {"name": "plant", "host": "127.0.0.1", "port": demo_broker.port},
@@ -24,7 +24,7 @@ def test_auto_config_checks_the_forms_brokers_and_keeps_them(demo_broker):
         "half: set Client Certificate and Client Key together, or neither. "
         f"Couldn't connect to gone at 127.0.0.1:{gone} (plain): connection refused; "
         "check Host and Port.",
-        "config": {"brokers": form},
+        "config": {},  # the form keeps its brokers; their passwords are not returned
     }
 
 

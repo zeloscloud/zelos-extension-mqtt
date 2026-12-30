@@ -32,6 +32,7 @@ just package      # zelos extensions package . (needs Zelos CLI 0.1.12+ for the 
 | `tests/test_config.py` | Defaults vs schema, manifest/autoconfig wiring, action flags, one-line config errors, names, TLS inheritance, matching |
 | `tests/test_mqtt.py` | Against the demo broker: every message traced, discovery, decode warnings, actions, first contact, retry and reconnect |
 | `tests/test_tls.py` | In-process TLS broker with a test CA: verified connect, refusals |
+| `tests/test_login.py` | In-process broker that verifies a password: traces, Auto-configure, refusals |
 | `tests/test_autoconfig.py` | `auto_config` on the form's brokers and on this machine |
 | `tests/test_e2e.py` | `main.py` subprocess with a saved config and `--file`: the recorded layout, prefix and cleared |
 | `tests/test_interop.py` | Mosquitto in Docker; `ZELOS_INTEROP=1` only |
@@ -48,8 +49,9 @@ just package      # zelos extensions package . (needs Zelos CLI 0.1.12+ for the 
 
 ### Config
 
-- `run_app_mode` checks the raw file for keys outside `brokers` / `advanced` / `demo` before `load_config`: an old flat config (host, username, password, poll_interval) is "Config format changed", not a schema error. `demo` is the removed toggle: ignored.
+- `run_app_mode` checks the raw file for keys outside `brokers` / `advanced` / `demo` before `load_config`: an old flat config (top-level host, username, password, poll_interval) is "Config format changed", not a schema error. `demo` is the removed toggle: ignored.
 - Per broker, `""` TLS files inherit `advanced`; the client cert and key as a pair. `tls_context` is built at config load: verification on (CA file, else the system store); cert + key = mTLS.
+- `username` / `password` are per broker and plain text in config.json. Never log or return them: `mask_passwords` strips them from schema errors (which quote the whole broker), `check_brokers` returns an empty `config`, `status()` omits them.
 - Names: typed names are rejected (`name_error`), never rewritten; default = `sanitize_name(host)`, colliding defaults take `_<port>`; duplicates and `log` / `mqtt_log` exit.
 - Demo replaces `brokers` with one broker `demo` on the built-in broker (127.0.0.1:11883) and the demo map; `advanced` still applies.
 

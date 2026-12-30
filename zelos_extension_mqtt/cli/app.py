@@ -50,6 +50,8 @@ BROKER_DEFAULTS: dict[str, Any] = {
     "name": "",
     "host": "localhost",
     "port": 1883,
+    "username": "",
+    "password": "",
     "topics": ["#"],
     "device_map_file": "",
     "client_id": "",
@@ -83,11 +85,19 @@ def reject_legacy_shape(config: dict[str, Any]) -> None:
     if legacy:
         logger.error(
             "Config format changed: brokers are now listed under brokers[] with shared "
-            "settings under advanced, and user name / password login is removed (found "
-            "top-level %s); reconfigure the extension",
+            "settings under advanced (found top-level %s); reconfigure the extension",
             ", ".join(legacy),
         )
         sys.exit(1)
+
+
+def mask_passwords(message: str, config: dict[str, Any]) -> str:
+    """`message` without the config's passwords: a schema error can quote the whole broker."""
+    brokers = config.get("brokers")
+    for broker in brokers if isinstance(brokers, list) else []:
+        if isinstance(broker, dict) and (password := broker.get("password")):
+            message = message.replace(repr(password), "'***'")
+    return message
 
 
 def _exit_on(message: str | None) -> None:
@@ -111,6 +121,8 @@ def broker_settings(entry: dict[str, Any], advanced: dict[str, Any]) -> dict[str
     name = str(broker["name"]).strip()
     if error := name_error(name, "broker Name", RESERVED_NAMES):
         raise ValueError(error)
+    if broker["password"] and not broker["username"]:
+        raise ValueError("set Username with Password")
     topics = [str(t) for t in broker["topics"] or []]
     for topic in topics:
         if reason := filter_error(topic):
@@ -124,6 +136,8 @@ def broker_settings(entry: dict[str, Any], advanced: dict[str, Any]) -> dict[str
         "name": name,
         "host": host,
         "port": int(broker["port"]),
+        "username": str(broker["username"] or ""),
+        "password": str(broker["password"] or ""),
         "topics": topics,
         "device_map_file": str(broker["device_map_file"] or ""),
         "client_id": str(broker["client_id"] or ""),
@@ -212,6 +226,8 @@ def build_clients(brokers: list[dict[str, Any]], advanced: dict[str, Any]) -> li
                     client_id=b["client_id"],
                     keepalive=int(advanced["keepalive"]),
                     tls=tls,
+                    username=b["username"],
+                    password=b["password"],
                 )
             )
         except ValueError as e:
@@ -301,10 +317,12 @@ def run_app_mode(demo: bool = False, trace_file: Path | None = None) -> None:
         demo: Run the built-in broker and simulator as the only broker
         trace_file: Also record the trace to this .trz file
     """
-    reject_legacy_shape(read_raw_config())
+    raw = read_raw_config()
+    reject_legacy_shape(raw)
     try:
         config = load_config()
     except ConfigValidationError as e:
-        logger.error("Invalid configuration: %s", "; ".join(m.strip(" •") for m in e.errors))
+        errors = "; ".join(m.strip(" •") for m in e.errors)
+        logger.error("Invalid configuration: %s", mask_passwords(errors, raw))
         sys.exit(1)
     run_config(config, demo, trace_file)

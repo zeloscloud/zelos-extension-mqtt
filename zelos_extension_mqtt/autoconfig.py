@@ -29,12 +29,16 @@ PROBE_TIMEOUT = 2.0
 MDNS_SECONDS = 2.0
 
 
-async def check(host: str, port: int, tls: ssl.SSLContext | None) -> tuple[str, str] | None:
+async def check(
+    host: str, port: int, tls: ssl.SSLContext | None, username: str = "", password: str = ""
+) -> tuple[str, str] | None:
     """None when the broker accepts an MQTT connect, else (reason, fix)."""
     log, errors = paho_logger(f"{host}:{port}")
     client = aiomqtt.Client(
         host,
         port,
+        username=username or None,
+        password=password or None,
         tls_context=tls,
         timeout=PROBE_TIMEOUT,
         # paho counts keepalive from before the TCP connect, which can take PROBE_TIMEOUT itself.
@@ -59,7 +63,8 @@ def _label(host: str, port: int, tls: bool) -> str:
 
 
 async def check_brokers(brokers: list[dict[str, Any]], advanced: dict[str, Any]) -> dict[str, Any]:
-    """The form's brokers, each checked with its own settings and kept as entered."""
+    """The form's brokers, each checked with its own settings. `config` is empty: the form
+    stays as entered, and the result, which Zelos AI can read, carries no password."""
     from zelos_extension_mqtt.cli.app import ADVANCED_DEFAULTS, broker_settings
 
     advanced = {**ADVANCED_DEFAULTS, **advanced}
@@ -72,7 +77,8 @@ async def check_brokers(brokers: list[dict[str, Any]], advanced: dict[str, Any])
         except ValueError as e:
             problems.append(f"{label}: {e}.")
             continue
-        jobs.append((label, s, check(s["host"], s["port"], tls)))
+        login = (s["username"], s["password"])
+        jobs.append((label, s, check(s["host"], s["port"], tls, *login)))
     results = await asyncio.gather(*(job for *_, job in jobs))
     for (label, s, _), result in zip(jobs, results, strict=True):
         where = _label(s["host"], s["port"], s["tls"])
@@ -86,7 +92,7 @@ async def check_brokers(brokers: list[dict[str, Any]], advanced: dict[str, Any])
     if not found:
         return {"status": "error", "message": " ".join(problems)}
     message = " ".join([f"Connected to {'; '.join(found)}.", *problems])
-    return {"status": "success", "message": message, "config": {"brokers": [*map(dict, brokers)]}}
+    return {"status": "success", "message": message, "config": {}}
 
 
 async def _mdns_brokers() -> list[tuple[str, str, int]]:

@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import threading
 
 import aiomqtt
 import pytest
-from amqtt.broker import Broker
 
 from zelos_extension_mqtt.client import BrokerClient, MqttRunner, tls_context
 
-from .conftest import free_port, make_pki, problems, wait_until
+from .conftest import free_port, make_pki, problems, run_broker, wait_until
 
 
 @pytest.fixture(scope="module")
@@ -22,7 +20,7 @@ def pki(tmp_path_factory) -> dict[str, str]:
 @pytest.fixture(scope="module")
 def tls_broker(pki) -> int:
     """A TLS-only broker on localhost serving the test CA's certificate; yields its port."""
-    port, ready, stop = free_port(), threading.Event(), None
+    port = free_port()
     listener = {
         "type": "tcp",
         "bind": f"127.0.0.1:{port}",
@@ -36,22 +34,8 @@ def tls_broker(pki) -> int:
         "plugins": {"amqtt.plugins.authentication.AnonymousAuthPlugin": {"allow_anonymous": True}},
     }
 
-    async def serve() -> None:
-        nonlocal stop
-        stop = asyncio.Event()
-        broker = Broker(config)
-        await broker.start()
-        ready.set()
-        await stop.wait()
-        await broker.shutdown()
-
-    loop = asyncio.new_event_loop()
-    thread = threading.Thread(target=loop.run_until_complete, args=(serve(),), daemon=True)
-    thread.start()
-    assert ready.wait(10)
-    yield port
-    loop.call_soon_threadsafe(stop.set)
-    thread.join(5)
+    with run_broker(config):
+        yield port
 
 
 async def test_tls_with_the_ca_file_verifies_the_broker_and_traces(pki, tls_broker):

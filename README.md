@@ -7,7 +7,7 @@ A Zelos extension for MQTT. Trace every topic on one or more brokers as it arriv
 - 📡 **Every message**: Each message is traced at its receive time; nothing is sampled or dropped
 - 🔍 **Discovery**: No device map needed; every topic received becomes an event named after it, JSON keys its fields
 - 📄 **Device maps**: Map topics (with `+` and `#` wildcards) to typed fields with units, grouped into events
-- 🔒 **Secure connections**: TLS with server verification, client certificates for mutual TLS
+- 🔒 **Secure connections**: TLS with server verification, client certificates for mutual TLS, user name and password login
 - 🏭 **Multiple brokers**: Any number in one extension; one unreachable broker never stalls the others
 - ✏️ **Publish & subscribe actions**: Send messages and add topic filters from the Zelos App
 - 🧪 **Demo mode**: Built-in broker with simulated sensors for testing without a broker
@@ -40,6 +40,7 @@ In the app:
 | Name | host | Trace name (`plant`, `192_168_1_10`); unique |
 | Host | `localhost` | Broker host name or IP address |
 | Port | `1883` | `1883` plain, `8883` TLS |
+| Username / Password | | Broker login; empty = none. See [Secure connections](#secure-connections) |
 | Topics | `#` | Topic filters subscribed to; cleared = only the device map's |
 | Device Map File | | JSON [device map](#device-map); empty = [discovery](#discovery) |
 | Client ID | generated | MQTT client identifier |
@@ -63,7 +64,9 @@ Every broker must connect at start, or the extension stops with an error naming 
 
 ### Secure connections
 
-Turn on TLS for a broker: its certificate and host name are verified against the CA File (or the system trust store), and a failed check stops the connection; it never falls back to plain MQTT. Add a client certificate and key for brokers that require mutual TLS. There is no user name / password login.
+Turn on TLS for a broker: its certificate and host name are verified against the CA File (or the system trust store), and a failed check stops the connection; it never falls back to plain MQTT. Add a client certificate and key for brokers that require mutual TLS.
+
+For a broker with user name and password login, set Username and Password on it. The password is saved as plain text in the extension's configuration, which Zelos AI can read, and without TLS it is sent unencrypted: turn on TLS where the broker supports it, and give Zelos its own broker account with only the topics it needs.
 
 ### Discovery
 

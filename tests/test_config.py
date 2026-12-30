@@ -72,11 +72,16 @@ def write(tmp_path, name: str, data) -> str:
         (
             {"host": "localhost", "port": 1883, "username": "u", "password": "p", "demo": False},
             "Config format changed: brokers are now listed under brokers[] with shared settings "
-            "under advanced, and user name / password login is removed (found top-level host, "
-            "password, port, username); reconfigure the extension",
+            "under advanced (found top-level host, password, port, username); "
+            "reconfigure the extension",
         ),
         ({"demo": True}, "No brokers configured: add one under Brokers"),
         ({"brokers": [{"host": "a", "port": 0}]}, "Invalid configuration: "),
+        (
+            {"brokers": [{"host": "a", "username": "u", "password": "hunter2", "tls": "yes"}]},
+            "'password': '***'",  # a schema error quotes the broker
+        ),
+        ({"brokers": [{"host": "a", "password": "hunter2"}]}, "set Username with Password"),
         (
             {"brokers": [{"host": "a", "name": "log"}]},
             "Broker 'log': Invalid broker Name 'log': reserved for the extension's own logs.",
@@ -181,6 +186,7 @@ def test_config_problems_stop_with_one_line(tmp_path, monkeypatch, caplog, confi
     assert exc.value.code == 1
     errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
     assert len(errors) == 1 and reason in errors[0], errors
+    assert "hunter2" not in caplog.text
 
 
 def test_default_names_take_the_port_only_when_they_collide():
