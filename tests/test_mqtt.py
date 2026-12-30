@@ -265,13 +265,15 @@ class _ProactorLikePolicy(asyncio.DefaultEventLoopPolicy):
         return _ProactorLikeLoop()
 
 
-def test_runner_and_demo_work_where_the_default_loop_has_no_add_reader():
-    """Where the default loop cannot run aiomqtt (Windows), the runner and the demo still do."""
+def test_runner_demo_and_auto_config_work_where_the_default_loop_has_no_add_reader():
+    """Where the default loop cannot run aiomqtt (Windows), these still do."""
     prior = asyncio.get_event_loop_policy()
     asyncio.set_event_loop_policy(_ProactorLikePolicy())
     server = DemoServer(port=free_port(), publish_interval=0.1)
     try:
         server.start()
+        form = {"brokers": [{"host": "127.0.0.1", "port": server.port}]}
+        assert actions.auto_config(form)["status"] == "success"
         client = BrokerClient("w", "127.0.0.1", server.port, ["sensors/#"])
         client.start(None)
         runner = MqttRunner([client])

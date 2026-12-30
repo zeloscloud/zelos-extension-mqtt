@@ -73,7 +73,7 @@ just package      # zelos extensions package . (needs Zelos CLI 0.1.12+ for the 
 - Free functions in `actions.py`, bound via `set_runner`. Optional `broker`: `ValueError` listing names when omitted with several; `get_status` / `list_topics` cover all.
 - Failure convention: **raise**. Input errors `ValueError`; not connected / not running `RuntimeError`; aiomqtt errors become `RuntimeError` via `_run`.
 - `publish` / `subscribe` dispatch via `MqttRunner.run_coro` onto the loop that owns the connection; no connect-per-action. The SDK runs each call on its own thread, so `subscribe` holds a per-broker lock (concurrent calls otherwise unsubscribed each other) and records the new cover once granted, before UNSUBSCRIBE of the covered ones; it may wait for two acknowledgements.
-- `auto_config(config)` is standalone (own `asyncio.run`); the schema's `ui:options.autoconfig` names it, keep in step. It connects (CONNECT/CONNACK, DISCONNECT) and subscribes to nothing. mDNS falls back to `InterfaceChoice.Default` where binding every interface fails (macOS: the system responder owns 127.0.0.1:5353).
+- `auto_config(config)` is standalone (own selector loop, as aiomqtt needs on Windows); the schema's `ui:options.autoconfig` names it, keep in step. It connects (CONNECT/CONNACK, DISCONNECT) and subscribes to nothing. mDNS falls back to `InterfaceChoice.Default` where binding every interface fails (macOS: the system responder owns 127.0.0.1:5353).
 
 ### Connection
 

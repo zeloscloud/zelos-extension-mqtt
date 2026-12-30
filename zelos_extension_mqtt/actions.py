@@ -191,7 +191,7 @@ def subscribe(topic: str, qos: int = 0, broker: str = "") -> dict[str, Any]:
 def auto_config(config: dict[str, Any] | None = None) -> dict[str, Any]:
     """`config` keys replace the form's: only `brokers`, so Advanced survives.
 
-    Its own asyncio.run: called from the actions thread, never the broker loop.
+    Its own loop: called from the actions thread, never the broker loop.
     """
     from zelos_extension_mqtt.autoconfig import check_brokers, probe
 
@@ -199,7 +199,9 @@ def auto_config(config: dict[str, Any] | None = None) -> dict[str, Any]:
         config = _saved_config()
     brokers = [b for b in config.get("brokers") or [] if isinstance(b, dict)]
     advanced = config.get("advanced") or {}
-    return asyncio.run(check_brokers(brokers, advanced) if brokers else probe(advanced))
+    # aiomqtt needs add_reader/add_writer, which Windows' default proactor loop lacks.
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        return runner.run(check_brokers(brokers, advanced) if brokers else probe(advanced))
 
 
 def _saved_config() -> dict[str, Any]:
