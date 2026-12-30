@@ -44,6 +44,7 @@ keyfile /mosquitto/config/server.key
 require_certificate true
 listener 1884
 allow_anonymous false
+password_file /mosquitto/config/passwd
 """
 
 
@@ -63,6 +64,13 @@ def mosquitto(tmp_path_factory) -> tuple[str, dict[str, str]]:
     for path in pki.values():
         Path(path).chmod(0o644)  # the container's mosquitto user reads them
     (conf / "mosquitto.conf").write_text(CONFIG)
+    subprocess.run(
+        ["docker", "run", "--rm", "-v", f"{conf}:/mosquitto/config", IMAGE, "sh", "-c",
+         "mosquitto_passwd -b -c /mosquitto/config/passwd zelos hunter2 && "
+         "chmod 644 /mosquitto/config/passwd"],
+        check=True,
+        capture_output=True,
+    )  # fmt: skip
     name = f"zelos-mqtt-interop-{os.getpid()}"
     ports = [f"-p{h}:{c}" for h, c in ((PLAIN, 1883), (TLS, 8883), (MTLS, 8884), (LOGIN, 1884))]
     subprocess.run(
@@ -121,7 +129,7 @@ async def test_plain_tls_and_mutual_tls_trace_mosquitto(tmp_path, mosquitto):
     [
         (MTLS, "ca", "the broker requires a client certificate; set Client Certificate and "),
         (TLS, "", "TLS certificate not accepted: "),  # the test CA is not in the system store
-        (LOGIN, None, "the broker refused the connection: Not authorized; this extension logs "),
+        (LOGIN, None, "the broker refused the connection: Not authorized; check Username and "),
         (TLS, None, "no answer to MQTT CONNECT; check Port, and turn on TLS for a TLS port"),
     ],
 )
@@ -149,12 +157,20 @@ def test_auto_config_checks_mosquitto(mosquitto):
             "cert_file": pki["client_cert"],
             "key_file": pki["client_key"],
         },
-        {"name": "login", "host": "localhost", "port": LOGIN},
+        {
+            "name": "login",
+            "host": "localhost",
+            "port": LOGIN,
+            "username": "zelos",
+            "password": "hunter2",
+        },
+        {"name": "refused", "host": "localhost", "port": LOGIN},
     ]
     result = actions.auto_config({"brokers": form, "advanced": {"ca_file": pki["ca"]}})
     assert result["status"] == "success", result
     assert result["message"].startswith(
         f"Connected to plain at localhost:{PLAIN} (plain); tls at localhost:{TLS} (TLS); "
-        f"mtls at localhost:{MTLS} (TLS). Couldn't connect to login at localhost:{LOGIN} "
+        f"mtls at localhost:{MTLS} (TLS); login at localhost:{LOGIN} (plain). "
+        f"Couldn't connect to refused at localhost:{LOGIN} "
         "(plain): the broker refused the connection: Not authorized"
     )

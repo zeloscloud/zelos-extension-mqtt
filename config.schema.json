@@ -38,6 +38,19 @@
             "minimum": 1,
             "maximum": 65535
           },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "Broker user name. Leave empty for a broker that needs no login.",
+            "default": ""
+          },
+          "password": {
+            "type": "string",
+            "title": "Password",
+            "description": "Saved as plain text in this extension's configuration, which Zelos AI can read. Without TLS it is also sent unencrypted.",
+            "default": "",
+            "ui:widget": "password"
+          },
           "topics": {
             "type": "array",
             "title": "Topics",
@@ -135,6 +148,8 @@
           "name",
           "host",
           "port",
+          "username",
+          "password",
           "topics",
           "device_map_file",
           "client_id",

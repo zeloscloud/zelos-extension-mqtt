@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import socket
+import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pyarrow as pa
 import pytest
 import zelos_sdk
+from amqtt.broker import Broker
 
 from zelos_extension_mqtt import actions
 from zelos_extension_mqtt.cli import app
@@ -65,6 +68,29 @@ def read_trace(path: Path) -> dict[str, dict[str, list]]:
                     for name, column in columns.items()
                 }
     return out
+
+
+@contextlib.contextmanager
+def run_broker(config: dict) -> Iterator[None]:
+    """An amqtt broker with this config, in its own thread."""
+    ready, stop = threading.Event(), None
+
+    async def serve() -> None:
+        nonlocal stop
+        stop = asyncio.Event()
+        broker = Broker(config)
+        await broker.start()
+        ready.set()
+        await stop.wait()
+        await broker.shutdown()
+
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target=loop.run_until_complete, args=(serve(),), daemon=True)
+    thread.start()
+    assert ready.wait(10)
+    yield
+    loop.call_soon_threadsafe(stop.set)
+    thread.join(5)
 
 
 @pytest.fixture(scope="module")

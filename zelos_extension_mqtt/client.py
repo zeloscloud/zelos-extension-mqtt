@@ -153,8 +153,7 @@ def describe_error(error: BaseException, detail: str = "") -> tuple[str, str]:
         if code in (4, 5, 134, 135):  # bad user name or password, not authorized (3.1.1, 5)
             return (
                 f"the broker refused the connection: {error.rc}",
-                "this extension logs in without a user name or password: allow anonymous "
-                "clients or TLS client certificate login on the broker",
+                "check Username and Password",
             )
         if code in (2, 133):
             return f"the broker refused the connection: {error.rc}", "set a different Client ID"
@@ -316,6 +315,8 @@ class BrokerClient:
         client_id: str = "",
         keepalive: int = 60,
         tls: ssl.SSLContext | None = None,
+        username: str = "",
+        password: str = "",
     ) -> None:
         self.name = name
         self.host = host
@@ -324,6 +325,8 @@ class BrokerClient:
         self.client_id = client_id
         self.keepalive = keepalive
         self.tls = tls
+        self.username = username
+        self.password = password
         self._paho_log, self._paho_errors = paho_logger(name)
         # Wanted filters -> QoS: the configured topics, the map's, and the subscribe action's.
         self.filters: dict[str, int] = dict.fromkeys(topics, 0)
@@ -515,6 +518,8 @@ class BrokerClient:
         return {
             "hostname": self.host,
             "port": self.port,
+            "username": self.username or None,
+            "password": self.password or None,
             "identifier": self.client_id or None,
             "keepalive": self.keepalive,
             "tls_context": self.tls,
