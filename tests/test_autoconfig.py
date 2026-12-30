@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import socket
+import time
+
 from zelos_extension_mqtt import actions, autoconfig
 
 from .conftest import free_port
@@ -58,3 +61,17 @@ def test_auto_config_without_brokers_probes_this_machine(demo_broker, monkeypatc
 
 async def mdns_none() -> list[tuple[str, str, int]]:
     return []
+
+
+def test_auto_config_reaches_a_broker_whose_connect_is_slow(demo_broker, monkeypatch):
+    """Windows spends 2 s on localhost's ::1 before trying 127.0.0.1."""
+    connect = socket.create_connection
+
+    def slow(*args, **kwargs):
+        time.sleep(autoconfig.PROBE_TIMEOUT + 0.1)
+        return connect(*args, **kwargs)
+
+    monkeypatch.setattr(socket, "create_connection", slow)
+    form = {"brokers": [{"host": "127.0.0.1", "port": demo_broker.port}]}
+    result = actions.auto_config(form)
+    assert result["status"] == "success", result
